@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>Mubashir AI Trading Bot — Live Monitor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    /* ── Design Tokens ──────────────────────────────────────────── */
+    :root {
+      --bg: #0a0c12;
+      --bg2: #111420;
+      --bg3: #181c2a;
+      --border: rgba(255, 255, 255, .07);
+      --text: #e8eaf0;
+      --muted: #697390;
+      --green: #00e599;
+      --red: #ff4d6a;
+      --blue: #4e7eff;
+      --amber: #ffb340;
+      --purple: #a78bfa;
+      --accent: #4e7eff;
+      --r: .75rem;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: .875rem;
+      line-height: 1.5;
+      min-height: 100vh
+    }
+
+    /* ── Scrollbar ───────────────────────────────────────────────── */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg2)
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--bg3);
+      border-radius: 4px
+    }
+
+    /* ── Layout ──────────────────────────────────────────────────── */
+    .shell {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem
+    }
+
+    /* ── Header ──────────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: .75rem 1.25rem;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 99
+    }
+
+    .logo {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -.3px
+    }
+
+    .logo span {
+      color: var(--accent)
+    }
+
+    /* ── Mode Toggle ────────────────────────────────────────────── */
+    .mode-toggle {
+      display: flex;
+      background: var(--bg3);
+      padding: 3px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .mode-btn {
+      padding: .25rem .75rem;
+      border-radius: 4px;
+      font-size: .7rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      color: var(--muted);
+      border: none;
+      background: transparent;
+    }
+    .mode-btn.active-live {
+      background: rgba(0, 229, 153, 0.15);
+      color: var(--green);
+    }
+    .mode-btn.active-test {
+      background: rgba(255, 179, 64, 0.15);
+      color: var(--amber);
+    }
+    .mode-btn:hover:not(.active-live):not(.active-test) {
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+    }
+
+    .ws-badge {
+      background: rgba(255, 77, 106, .15);
+      color: var(--red);
+      padding: .22rem .65rem;
+      border-radius: 999px;
+      font-size: .7rem;
+      font-weight: 600
+    }
+
+    .ws-badge.connected {
+      background: rgba(0, 229, 153, .12);
+      color: var(--green)
+    }
+
+    .live-pill {
+      background: rgba(255, 179, 64, .15);
+      color: var(--amber);
+      padding: .22rem .65rem;
+      border-radius: 999px;
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      animation: pulse 2s infinite
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .55
+      }
+    }
+
+    /* ── Ticker strip ────────────────────────────────────────────── */
+    .ticker-strip {
+      display: flex;
+      gap: .6rem;
+      overflow-x: auto;
+      padding: .55rem 1.25rem;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border)
+    }
+
+    .tick {
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--bg3);
+      padding: .3rem .7rem;
+      border-radius: .5rem;
+      border: 1px solid var(--border)
+    }
+
+    .tick-sym {
+      font-weight: 600;
+      font-size: .8rem
+    }
+
+    .tick-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .8rem
+    }
+
+    .tick-change {
+      font-size: .72rem;
+      font-weight: 600
+    }
+
+    .tick-change.up {
+      color: var(--green)
+    }
+
+    .tick-change.down {
+      color: var(--red)
+    }
+
+    /* ── Health row ──────────────────────────────────────────────── */
+    .health-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: .7rem;
+      margin: .9rem 0
+    }
+
+    .health-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: .65rem .9rem;
+      display: flex;
+      flex-direction: column;
+      gap: .15rem
+    }
+
+    .health-label {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted)
+    }
+
+    .health-val {
+      font-size: 1.2rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    .health-sub {
+      font-size: .68rem;
+      color: var(--muted)
+    }
+
+    /* ── Summary cards ───────────────────────────────────────────── */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: .7rem;
+      margin-bottom: .9rem
+    }
+
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: .9rem 1rem;
+      position: relative;
+      overflow: hidden
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(78, 126, 255, .04), transparent)
+    }
+
+    .card-label {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      margin-bottom: .3rem
+    }
+
+    .card-val {
+      font-size: 1.5rem;
+      font-weight: 700
+    }
+
+    .card-sub {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-top: .2rem
+    }
+
+    .ai-bar-bg {
+      height: 4px;
+      background: rgba(255, 255, 255, .08);
+      border-radius: 2px;
+      margin-top: .5rem;
+      overflow: hidden
+    }
+
+    .ai-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      transition: width .4s
+    }
+
+    /* ── Regime pill ─────────────────────────────────────────────── */
+    .regime-pill {
+      display: inline-block;
+      padding: .2rem .6rem;
+      border-radius: 999px;
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .04em
+    }
+
+    .regime-pill.TRENDING {
+      background: rgba(0, 229, 153, .12);
+      color: var(--green)
+    }
+
+    .regime-pill.RANGING {
+      background: rgba(78, 126, 255, .12);
+      color: var(--blue)
+    }
+
+    .regime-pill.HIGH_VOLATILITY {
+      background: rgba(255, 77, 106, .12);
+      color: var(--red)
+    }
+
+    .regime-pill.UNKNOWN {
+      background: rgba(105, 115, 144, .12);
+      color: var(--muted)
+    }
+
+    /* ── Countdown ────────────────────────────────────────────────── */
+    .countdown-card {
+      background: linear-gradient(135deg, rgba(78, 126, 255, .1), rgba(167, 139, 250, .06));
+      border: 1px solid rgba(78, 126, 255, .2)
+    }
+
+    /* ── Section header ──────────────────────────────────────────── */
+    .section-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .65rem
+    }
+
+    .section-title {
+      font-weight: 600;
+      font-size: .9rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem
+    }
+
+    .section-title .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent)
+    }
+
+    .badge {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: .1rem .5rem;
+      font-size: .65rem;
+      color: var(--muted)
+    }
+
+    /* ── Pair heatmap ────────────────────────────────────────────── */
+    .heatmap-panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: .9rem;
+      margin-bottom: .9rem
+    }
+
+    /* ── Opportunities Table Styling ─────────────────────────────── */
+    #opportunities-table {
+      border-spacing: 0;
+      width: 100%;
+    }
+    #opportunities-table th {
+      text-align: left;
+      font-size: 0.65rem;
+      color: var(--muted);
+      padding: 0.5rem 0.6rem;
+      border-bottom: 1px solid var(--border);
+    }
+    #opportunities-table td {
+      padding: 0.6rem;
+      font-size: 0.78rem;
+      border-bottom: 1px solid var(--border);
+    }
+    #pair-grid {
+      display: table-row-group;
+    }
+
+    /* ── Grid layout ─────────────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: .9rem;
+      margin-bottom: .9rem
+    }
+
+    @media(max-width:960px) {
+      .main-grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    /* ── Panel ────────────────────────────────────────────────────── */
+    .panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: .9rem
+    }
+
+    /* ── Tables ────────────────────────────────────────────────────── */
+    .tbl-wrap {
+      overflow-x: auto;
+      max-height: 360px;
+      overflow-y: auto
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse
+    }
+
+    th {
+      font-size: .65rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      padding: .5rem .6rem;
+      text-align: left;
+      position: sticky;
+      top: 0;
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border)
+    }
+
+    td {
+      padding: .5rem .6rem;
+      font-size: .78rem;
+      border-bottom: 1px solid var(--border)
+    }
+
+    tr:last-child td {
+      border-bottom: none
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, .02)
+    }
+
+    .empty-row {
+      text-align: center;
+      color: var(--muted);
+      padding: 1.5rem !important
+    }
+
+    .muted {
+      color: var(--muted)
+    }
+
+    .small {
+      font-size: .72rem
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .75rem
+    }
+
+    .text-green {
+      color: var(--green)
+    }
+
+    .text-red {
+      color: var(--red)
+    }
+
+    .text-blue {
+      color: var(--blue)
+    }
+
+    /* ── Type pills ───────────────────────────────────────────────── */
+    .type-pill {
+      padding: .15rem .5rem;
+      border-radius: 999px;
+      font-size: .65rem;
+      font-weight: 700;
+      letter-spacing: .03em
+    }
+
+    .pill-buy {
+      background: rgba(0, 229, 153, .12);
+      color: var(--green)
+    }
+
+    .pill-sell {
+      background: rgba(255, 77, 106, .12);
+      color: var(--red)
+    }
+
+    .pill-hold {
+      background: rgba(105, 115, 144, .12);
+      color: var(--muted)
+    }
+
+    /* ── Tabs ──────────────────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: .35rem;
+      margin-bottom: .65rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: .5rem
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: .78rem;
+      cursor: pointer;
+      padding: .25rem .6rem;
+      border-radius: .4rem;
+      font-family: inherit;
+      transition: all .15s
+    }
+
+    .tab-btn.active {
+      background: rgba(78, 126, 255, .12);
+      color: var(--blue);
+      font-weight: 600
+    }
+
+    .tab-content {
+      display: none
+    }
+
+    .tab-content.active {
+      display: block
+    }
+
+    /* ── Stats row ─────────────────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: .5rem;
+      margin-top: .7rem
+    }
+
+    .stat-box {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      padding: .55rem .7rem;
+      text-align: center
+    }
+
+    .stat-label {
+      font-size: .62rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted)
+    }
+
+    .stat-val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-top: .2rem;
+      font-family: 'JetBrains Mono', monospace
+    }
+
+    /* ── Live Feed ─────────────────────────────────────────────────── */
+    .feed-list {
+      max-height: 460px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: .3rem;
+      padding: .2rem
+    }
+
+    .feed-item {
+      display: flex;
+      gap: .6rem;
+      padding: .5rem .6rem;
+      border-radius: .5rem;
+      border-left: 2px solid transparent;
+      background: var(--bg3)
+    }
+
+    .ev-signal {
+      border-color: var(--blue)
+    }
+
+    .ev-buy {
+      border-color: var(--green)
+    }
+
+    .ev-sell {
+      border-color: var(--red)
+    }
+
+    .ev-alert {
+      border-color: var(--amber)
+    }
+
+    .feed-icon {
+      font-size: .65rem;
+      color: var(--muted);
+      margin-top: .1rem;
+      flex-shrink: 0
+    }
+
+    .feed-body {
+      flex: 1;
+      min-width: 0
+    }
+
+    .feed-msg {
+      font-size: .75rem;
+      line-height: 1.4;
+      word-break: break-all
+    }
+
+    .feed-ts {
+      font-size: .62rem;
+      color: var(--muted);
+      margin-top: .15rem
+    }
+
+    /* ── Refresh btn ───────────────────────────────────────────────── */
+    .refresh-btn {
+      background: rgba(78, 126, 255, .1);
+      border: 1px solid rgba(78, 126, 255, .3);
+      color: var(--blue);
+      padding: .3rem .75rem;
+      border-radius: .45rem;
+      cursor: pointer;
+      font-size: .75rem;
+      font-family: inherit;
+      transition: all .15s
+    }
+
+    .refresh-btn:hover {
+      background: rgba(78, 126, 255, .2)
+    }
+
+    /* ── Footer ────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 1rem;
+      color: var(--muted);
+      font-size: .7rem;
+      border-top: 1px solid var(--border)
+    }
+
+    /* ── Compact Modern Redesign Overrides ─────────────────────── */
+    :root {
+      --bg: #070a12;
+      --bg2: rgba(15, 20, 34, 0.84);
+      --bg3: rgba(21, 28, 46, 0.75);
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f2f5ff;
+      --muted: #93a1c7;
+      --accent: #6ea8ff;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      --r: 12px;
+    }
+
+    body {
+      background:
+        radial-gradient(1200px 500px at 20% -10%, rgba(78, 126, 255, .20), transparent 60%),
+        radial-gradient(1000px 420px at 100% -20%, rgba(167, 139, 250, .16), transparent 62%),
+        linear-gradient(180deg, #070a12 0%, #090d16 100%);
+      font-size: 13px;
+    }
+
+    .shell {
+      max-width: 1440px;
+      padding: .75rem 1rem 1rem;
+    }
+
+    header {
+      padding: .6rem 1rem;
+      backdrop-filter: blur(10px);
+      background: rgba(12, 16, 28, 0.78);
+    }
+
+    .logo {
+      font-size: .95rem;
+      letter-spacing: 0;
+    }
+
+    .ticker-strip {
+      padding: .45rem 1rem;
+      gap: .45rem;
+      backdrop-filter: blur(8px);
+      background: rgba(12, 16, 28, 0.78);
+    }
+
+    .tick {
+      padding: .24rem .55rem;
+      border-radius: .42rem;
+    }
+
+    .health-row {
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: .55rem;
+      margin: .65rem 0;
+    }
+
+    .health-card,
+    .card,
+    .panel,
+    .heatmap-panel {
+      backdrop-filter: blur(12px);
+      background: var(--bg2);
+      box-shadow: var(--shadow);
+      border-radius: var(--r);
+    }
+
+    .health-card {
+      padding: .55rem .7rem;
+      gap: .1rem;
+    }
+
+    .health-label,
+    .card-label,
+    .stat-label,
+    th {
+      font-size: .6rem;
+      letter-spacing: .08em;
+    }
+
+    .health-val {
+      font-size: 1.02rem;
+    }
+
+    .cards {
+      grid-template-columns: repeat(6, minmax(130px, 1fr));
+      gap: .55rem;
+      margin-bottom: .65rem;
+    }
+
+    .card {
+      padding: .68rem .75rem;
+    }
+
+    .card-val {
+      font-size: 1.12rem;
+      line-height: 1.18;
+    }
+
+    .card-sub,
+    .health-sub {
+      font-size: .66rem;
+    }
+
+    .main-grid {
+      grid-template-columns: minmax(0, 2.2fr) minmax(260px, 1fr) minmax(260px, 1fr);
+      gap: .65rem;
+      margin-bottom: .65rem;
+    }
+
+    .panel,
+    .heatmap-panel {
+      padding: .68rem;
+    }
+
+    .section-hd {
+      margin-bottom: .5rem;
+    }
+
+    .section-title {
+      font-size: .81rem;
+      gap: .38rem;
+    }
+
+    .badge {
+      font-size: .58rem;
+      padding: .08rem .44rem;
+    }
+
+    #pair-grid {
+      display: table-row-group;
+    }
+
+    .tabs {
+      margin-bottom: .45rem;
+      padding-bottom: .4rem;
+    }
+
+    .tab-btn {
+      padding: .2rem .52rem;
+      font-size: .72rem;
+    }
+
+    .tbl-wrap {
+      max-height: 290px;
+    }
+
+    th, td {
+      padding: .4rem .48rem;
+      font-size: .72rem;
+    }
+
+    .type-pill {
+      font-size: .58rem;
+      padding: .12rem .42rem;
+    }
+
+    /* ── AI Log Styling ─────────────────────────────────────────── */
+    .ai-log-list {
+      max-height: 500px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+      padding: .1rem;
+    }
+
+    .ai-log-item {
+      background: var(--bg3);
+      border-radius: .5rem;
+      padding: .6rem .75rem;
+      border-left: 3px solid var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: .25rem;
+    }
+
+    .ai-log-item.approve { border-color: var(--green); background: rgba(0, 229, 153, 0.04); }
+    .ai-log-item.reject  { border-color: var(--red);   background: rgba(255, 77, 106, 0.04); }
+    .ai-log-item.wait    { border-color: var(--amber); background: rgba(255, 179, 64, 0.04); }
+
+    .ai-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: .15rem;
+    }
+
+    .ai-sym { font-weight: 700; font-size: .8rem; color: var(--text); }
+    
+    .ai-decision-badge {
+      font-size: .58rem;
+      font-weight: 800;
+      padding: .15rem .45rem;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .badge-approve { background: var(--green); color: #000; }
+    .badge-reject  { background: var(--red);   color: #fff; }
+    .badge-wait    { background: var(--amber); color: #000; }
+
+    .ai-reason { font-size: .72rem; line-height: 1.35; color: var(--muted); }
+    .ai-meta {
+      display: flex;
+      gap: .75rem;
+      font-size: .58rem;
+      color: var(--muted);
+      margin-top: .15rem;
+      border-top: 1px solid rgba(255,255,255,0.03);
+      padding-top: .25rem;
+    }
+
+    .main-grid {
+      grid-template-columns: 1fr 340px;
+      gap: .75rem;
+    }
+
+    @media(max-width:1100px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── Header ─────────────────────────────────────────────────── -->
+  <header>
+    <div class="logo">💹 <span>Mubashir</span> AI Trading Bot</div>
+    <div class="header-right">
+      <div class="mode-toggle">
+        <button id="mode-test" class="mode-btn" onclick="setMode('TEST')">TEST</button>
+        <button id="mode-live" class="mode-btn" onclick="setMode('LIVE')">LIVE</button>
+      </div>
+      <span id="ws-status" class="ws-badge">Connecting…</span>
+      <span id="watch-only-badge" class="ws-badge" style="display:none; background:rgba(78, 126, 255, 0.15); color:var(--blue); border:1px solid var(--blue);">WATCH ONLY</span>
+    </div>
+  </header>
+
+  <!-- ── Ticker strip ───────────────────────────────────────────── -->
+  <div class="ticker-strip" id="ticker-strip"></div>
+
+  <div class="shell">
+
+    <!-- ── Health row ──────────────────────────────────────────── -->
+    <div class="health-row">
+      <div class="health-card countdown-card">
+        <div class="health-label">⏱ Next Candle</div>
+        <div id="candle-countdown" class="health-val" style="color:var(--blue);font-size:1.6rem">--:--</div>
+        <div class="health-sub" id="candle-timeframe-label">candle close</div>
+      </div>
+      <div class="health-card">
+        <div class="health-label">🤖 Bot Status</div>
+        <div id="health-status" class="health-val text-green">—</div>
+        <div id="ai-engine-status" class="health-sub" style="color:var(--muted)">AI: —</div>
+      </div>
+      <div class="health-card">
+        <div class="health-label">⏳ Uptime</div>
+        <div id="bot-uptime" class="health-val" style="color:var(--purple)">00:00:00</div>
+        <div class="health-sub">Bot running time</div>
+      </div>
+      <div class="health-card" style="min-width:180px">
+        <div class="health-label">🏦 Total Assets</div>
+        <div id="total-equity" class="health-val text-green">—</div>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.3rem;font-size:.72rem;color:var(--muted)">
+          <span>💵 Cash: <b id="balance" style="color:var(--green)">—</b></span>
+          <span>📦 Holdings: <b id="in-positions" style="color:var(--blue)">$0.00</b></span>
+        </div>
+        <div id="daily-pnl" class="health-sub" style="margin-top:.2rem">Daily PnL: —</div>
+      </div>
+    </div>
+
+    <!-- ── Stats bar ───────────────────────────────────────────── -->
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">Open Positions</div>
+        <div id="active-count" class="card-val">0</div>
+        <div class="card-sub">Active trades</div>
+      </div>
+      <div class="card">
+        <div class="card-label">AI Confidence</div>
+        <div id="ai-conf" class="card-val" style="color:var(--purple)">—</div>
+        <div class="ai-bar-bg">
+          <div id="ai-bar" class="ai-bar-fill" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Market Regime</div>
+        <div><span id="market-regime" class="regime-pill UNKNOWN">UNKNOWN</span></div>
+        <div class="card-sub" style="margin-top:.4rem">Current classification</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Win Rate</div>
+        <div id="stat-winrate" class="card-val stat-val">—</div>
+        <div class="card-sub">AI-filtered trades</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total PnL</div>
+        <div id="stat-pnl" class="card-val stat-val">—</div>
+        <div class="card-sub">Session</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Trades</div>
+        <div id="stat-total" class="card-val">0</div>
+        <div class="card-sub">Executed orders</div>
+      </div>
+    </div>
+
+    <!-- ── Main Workspace ────────────────────────────────────────── -->
+    <div class="main-grid">
+      
+      <!-- Left: Trading Console -->
+      <div style="display:flex;flex-direction:column;gap:.75rem">
+        
+        <!-- Market Opportunities List -->
+        <div class="heatmap-panel">
+          <div class="section-hd">
+            <div class="section-title">
+              <span class="dot" style="background:var(--amber)"></span>
+              Market Opportunities
+              <span class="badge" id="heatmap-count">0 pairs</span>
+            </div>
+          </div>
+          <div class="tbl-wrap" style="max-height: 400px;">
+            <table id="opportunities-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Price</th>
+                  <th>Signal</th>
+                  <th>Regime</th>
+                  <th>RSI</th>
+                  <th>EMA</th>
+                  <th>Vol</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="pair-grid">
+                <tr><td colspan="8" class="empty-row">Scanning market for opportunities…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Portfolio Performance -->
+        <div class="panel">
+          <div class="section-hd">
+            <div class="section-title"><span class="dot" style="background:var(--green)"></span>Performance Engine</div>
+            <div style="display:flex;gap:.35rem;align-items:center">
+              <button class="tab-btn active" id="pf-range-1D" onclick="setPortfolioRange('1D')">1D</button>
+              <button class="tab-btn" id="pf-range-1W" onclick="setPortfolioRange('1W')">1W</button>
+              <button class="tab-btn" id="pf-range-ALL" onclick="setPortfolioRange('ALL')">ALL</button>
+              <button class="tab-btn" onclick="toggleBenchmark()">+ BTC</button>
+            </div>
+          </div>
+          <div id="portfolio-chart" style="height:200px;border:1px solid var(--border);border-radius:.45rem;background:var(--bg3);position:relative;overflow:hidden;margin-bottom:.5rem">
+            <div class="feed-empty" style="text-align:center;padding:2.5rem;color:var(--muted)">Loading performance data…</div>
+          </div>
+          <div class="stats-row" style="grid-template-columns:repeat(4, 1fr)">
+            <div class="stat-box"><div class="stat-label">Change</div><div id="pf-change" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Change %</div><div id="pf-change-pct" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">High</div><div id="pf-high" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Low</div><div id="pf-low" class="stat-val">—</div></div>
+          </div>
+        </div>
+
+        <!-- Positions Monitor -->
+        <div class="panel">
+          <div class="section-hd">
+            <div class="section-title"><span class="dot"></span>Active Positions <span id="pos-count" class="badge">0</span></div>
+            <button class="refresh-btn" id="refresh-btn">⟳ Sync</button>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Qty</th>
+                  <th>Entry</th>
+                  <th>Price</th>
+                  <th>PnL</th>
+                  <th>SL / TP</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="positions-list">
+                <tr><td colspan="7" class="empty-row">No active positions.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Risk Safeguards -->
+        <div class="panel">
+          <div class="section-hd">
+            <div class="section-title"><span class="dot" style="background:var(--purple)"></span>Trading Constraints</div>
+            <span class="badge">Safeguards Active</span>
+          </div>
+          <div class="stats-row" style="grid-template-columns: repeat(6, 1fr);">
+            <div class="stat-box"><div class="stat-label">Risk</div><div id="sg-risk-per-trade" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Loss Lim</div><div id="sg-daily-loss" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Max DD</div><div id="sg-drawdown" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Cons. L</div><div id="sg-consec-loss" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">R:R</div><div id="sg-rr" class="stat-val">—</div></div>
+            <div class="stat-box"><div class="stat-label">Scan</div><div id="sg-rediscover" class="stat-val">—</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: AI Analysis & Feed -->
+      <div style="display:flex;flex-direction:column;gap:.75rem">
+        
+        <!-- AI Memory & Self-Improvement -->
+        <div class="panel" style="background:linear-gradient(135deg, var(--bg2), rgba(110, 168, 255, 0.05)); border: 1px solid rgba(110, 168, 255, 0.2)">
+          <div class="section-hd">
+            <div class="section-title">
+              <span class="dot" style="background:var(--blue)"></span>
+              AI Self-Improvement
+              <span class="badge" id="memory-status">Learning...</span>
+            </div>
+          </div>
+          <div id="self-improvement-content">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.75rem">
+              <div class="stat-box" style="background:rgba(0,0,0,0.2)">
+                <div class="stat-label">Memory Wins</div>
+                <div id="mem-wins" class="stat-val text-green" style="font-size:0.9rem">0</div>
+              </div>
+              <div class="stat-box" style="background:rgba(0,0,0,0.2)">
+                <div class="stat-label">Memory Losses</div>
+                <div id="mem-losses" class="stat-val text-red" style="font-size:0.9rem">0</div>
+              </div>
+            </div>
+            <div id="ai-recommendations" style="display:flex;flex-direction:column;gap:0.4rem">
+              <div class="feed-empty" style="text-align:center;padding:1rem;color:var(--muted);font-size:0.75rem">
+                Analysing trade memory for optimizations...
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Risk Analysis -->
+        <div class="panel" style="flex:1;display:flex;flex-direction:column">
+          <div class="section-hd">
+            <div class="section-title">
+              <span class="dot" style="background:var(--purple)"></span>
+              AI Risk Analysis
+              <span id="ai-log-count" class="badge">0</span>
+            </div>
+          </div>
+          <div id="ai-log-list" class="ai-log-list" style="flex:1">
+            <div class="feed-empty" style="text-align:center;padding:2rem;color:var(--muted)">Waiting for AI decisions…</div>
+          </div>
+        </div>
+
+        <!-- Signals & History (Tabs) -->
+        <div class="panel">
+          <div class="tabs">
+            <button id="tab-signals" class="tab-btn active" onclick="switchTab('signals')">Signals</button>
+            <button id="tab-trades" class="tab-btn" onclick="switchTab('trades')">History</button>
+          </div>
+          <div id="tc-signals" class="tab-content active">
+            <div class="tbl-wrap" style="max-height:250px">
+              <table>
+                <thead><tr><th>Sym</th><th>Side</th><th>Conf</th><th>Time</th></tr></thead>
+                <tbody id="signals-list"><tr><td colspan="4" class="empty-row">Scanning…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="tc-trades" class="tab-content">
+            <div class="tbl-wrap" style="max-height:250px">
+              <table>
+                <thead><tr><th>Sym</th><th>Side</th><th>PnL</th><th>Time</th></tr></thead>
+                <tbody id="trades-list"><tr><td colspan="4" class="empty-row">No history.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live System Feed -->
+        <div class="panel" style="max-height:300px;display:flex;flex-direction:column">
+          <div class="section-hd">
+            <div class="section-title"><span class="dot" style="background:var(--red)"></span>System Log <span id="feed-count" class="badge">0</span></div>
+          </div>
+          <div id="feed-list" class="feed-list" style="flex:1">
+            <div class="feed-empty" style="text-align:center;padding:1rem;color:var(--muted)">Waiting for events…</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div><!-- end main-grid -->
+
+  </div><!-- end shell -->
+
+  <footer id="footer-meta">Loading bot metadata…</footer>
+
+  <script src="/static/script.js?v=20260430"></script>
+</body>
+
+</html>
